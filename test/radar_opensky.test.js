@@ -236,6 +236,89 @@ async function testRangeScanEnrichesAircraftOnce() {
   assert.strictEqual(metadataCount, 1);
 }
 
+async function testTrackerFiltersBeforeEnrichment() {
+  const unrelated = Array.from({ length: 12000 }, (_, i) => [i.toString(16).padStart(6, "0"), "OTHER", ...state.slice(2)]);
+  for (const own of [false, true]) {
+    const radar = new VirtualRadar({ ...settings, fallbackOwnData: own, feederSerial: "123" });
+    const endpoint = own ? "/api/states/own?serials=123" : "/api/states/all";
+    let lastPath;
+    radar._makeRequest = async ({ path }) => {
+      lastPath = path;
+      const noPosition = [...state];
+      noPosition[6] = null;
+      return { states: [...unrelated, noPosition, state] };
+    };
+    const enriched = [];
+    radar._getMeta = async (ac) => {
+      enriched.push(ac.icao);
+      return ac;
+    };
+
+    const [byCall] = await radar.getAc({ ico: "------", call: " ryr123 " });
+    assert.strictEqual(lastPath, endpoint);
+    assert.strictEqual(byCall.call, "RYR123");
+    assert.strictEqual(byCall.stateSource, own ? "OpenSky own-feed API" : "OpenSky states API");
+    const [byIcao] = await radar.getAc({ ico: "48C22B" });
+    assert.strictEqual(byIcao.icao, "48C22B");
+    assert.strictEqual(lastPath, endpoint + (own ? "&" : "?") + "icao24=48c22b");
+    assert.deepStrictEqual(await radar.getAc({ call: "ABSENT" }), []);
+    assert.deepStrictEqual(enriched, ["48C22B", "48C22B"]);
+  }
+}
+
+async function testTrackerResolvesRegistration() {
+  const radar = new VirtualRadar(settings);
+  const paths = [];
+  radar._makeHttpsRequest = async (options) => {
+    paths.push(options.path);
+    if (options.hostname === "api.adsbdb.com") {
+      assert.strictEqual(options.skipAuth, true);
+      return { statusCode: 200, headers: { "content-type": "application/json" }, body: JSON.stringify({
+        response: { aircraft: { registration: "A6-EVE", mode_s: state[0], icao_type: "A388" } },
+      }) };
+    }
+    assert.strictEqual(options.hostname, "opensky-network.org");
+    return { statusCode: 200, headers: { "content-type": "application/json" }, body: JSON.stringify({ states: [state] }) };
+  };
+  for (let n = 0; n < 2; n += 1) {
+    const [result] = await radar.getAc({ ico: "------", reg: " a6-eve " });
+    assert.strictEqual(result.reg, "A6-EVE");
+    assert.strictEqual(result.type, "A388");
+  }
+  assert.deepStrictEqual(paths, ["/v0/aircraft/A6-EVE", "/api/states/all?icao24=48c22b", "/api/states/all?icao24=48c22b"]);
+
+  radar._makeRequest = async () => assert.fail("Invalid or unresolved identifiers must never request OpenSky states");
+  await assert.rejects(() => radar.getAc({ reg: "OTHER" }), /No ICAO address/);
+  radar._fetchAdsbDbMetadata = async () => null;
+  await assert.rejects(() => radar.getAc({ reg: "MISSING" }), /No ICAO address/);
+  await assert.rejects(() => radar.getAc({}), /Enter an ICAO/);
+  await assert.rejects(() => radar.getAc({ ico: "invalid" }), /six-digit/);
+  radar._makeRequest = async () => { throw new Error("OpenSky unavailable"); };
+  await assert.rejects(() => radar.getAc({ ico: state[0] }), /OpenSky unavailable/);
+}
+
+async function testTrackerResponseSizeLimit() {
+  const http = require("http");
+  const https = require("https");
+  const server = http.createServer((req, res) => res.end(Buffer.alloc(8)));
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const original = https.request;
+  https.request = http.request;
+  try {
+    const radar = new VirtualRadar(settings);
+    const options = { hostname: "127.0.0.1", port: server.address().port, agent: false };
+    await assert.rejects(() => radar._makeHttpsRequest({ ...options, maxResponseBytes: 7 }), /response too large/);
+    const res = await radar._makeHttpsRequest({ ...options, maxResponseBytes: 8 });
+    assert.strictEqual(res.body.length, 8);
+  } finally {
+    https.request = original;
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
 function testAircraftDiagnosticFormatting() {
   const diagnostic = formatAircraftDiagnostic("enter", {
     icao: "4BA94F",
@@ -328,6 +411,9 @@ async function run() {
   await testHexDbFallback();
   await testMetadataSourceCombination();
   await testRangeScanEnrichesAircraftOnce();
+  await testTrackerFiltersBeforeEnrichment();
+  await testTrackerResolvesRegistration();
+  await testTrackerResponseSizeLimit();
   testAircraftDiagnosticFormatting();
   await testSafeCredentialDiagnostics();
   console.log("radar_opensky tests passed");

@@ -28,6 +28,8 @@ const _makeHttpsRequest = (options = {}) => new Promise((resolve, reject) => {
 	opts.timeout = options.timeout || 5000;
 	const req = https.request(opts, (res) => {
 		let resBody = '';
+		res.once('error', reject);
+		res.once('aborted', () => reject(new Error('Reverse geolocation response was interrupted')));
 		res.on('data', (chunk) => {
 			resBody += chunk;
 		});
@@ -44,47 +46,41 @@ const _makeHttpsRequest = (options = {}) => new Promise((resolve, reject) => {
 		return reject(e);
 	});
 	req.on('timeout', () => {
+		reject(new Error('Reverse geolocation request timed out'));
 		req.destroy();
 	});
 	req.end();
 });
 
 const reverseGeo = async (lat, lon) => {
-	try {
-		const query = {
-			format: 'json', // [xml|json|jsonv2]
-			// osm_type: 'N',	// [N|W|R] node / way / relation, preferred over lat,lon
-			lat,	// The location to generate an address for
-			lon,	// The location to generate an address for
-			zoom: 18, // [0-18]	Level of detail required where 0 is country and 18 is house/building
-			addressdetails: 1,	// [0|1] Include a breakdown of the address into elements
-			email: 'gruijter@hotmail.com', // <valid email address> only used to contact you in the event of a problem, see Usage Policy
-			// extratags: 1,	// [0|1] Include additional information in the result if available, e.g. wikipedia link, opening hours.
-			// namedetails: 1,	// [0|1] Include a list of alternative names in the results. language variants, references, operator and brand
-		};
-		const headers = {
-			'Content-Length': 0,
-		};
-		const options = {
-			hostname: 'nominatim.openstreetmap.org',
-			path: `/reverse?${qs.stringify(query)}`,
-			headers,
-			'User-Agent': 'Homey VirtualRadar',
-			method: 'GET',
-		};
-		const result = await _makeHttpsRequest(options, '');
-		if (result.statusCode !== 200 || result.headers['content-type'] !== 'application/json; charset=UTF-8') {
-			return this.error(`reverse geo service error: ${result.statusCode}`);
-		}
-		const jsonData = JSON.parse(result.body);
-		// this.log(util.inspect(jsonData, { depth: null, colors: true }));
-		return Promise.resolve(jsonData);
-	} catch (error) {
-		if (error.code === 'ECONNRESET') {
-			this.error('reverse geo service timeout');
-		} else this.error(error);
-		return error;
+	const query = {
+		format: 'json', // [xml|json|jsonv2]
+		// osm_type: 'N',	// [N|W|R] node / way / relation, preferred over lat,lon
+		lat,	// The location to generate an address for
+		lon,	// The location to generate an address for
+		zoom: 18, // [0-18]	Level of detail required where 0 is country and 18 is house/building
+		addressdetails: 1,	// [0|1] Include a breakdown of the address into elements
+		email: 'gruijter@hotmail.com', // <valid email address> only used to contact you in the event of a problem, see Usage Policy
+		// extratags: 1,	// [0|1] Include additional information in the result if available, e.g. wikipedia link, opening hours.
+		// namedetails: 1,	// [0|1] Include a list of alternative names in the results. language variants, references, operator and brand
+	};
+	const headers = {
+		'Content-Length': 0,
+	};
+	const options = {
+		hostname: 'nominatim.openstreetmap.org',
+		path: `/reverse?${qs.stringify(query)}`,
+		headers,
+		'User-Agent': 'Homey VirtualRadar',
+		method: 'GET',
+	};
+	const result = await _makeHttpsRequest(options, '');
+	if (result.statusCode !== 200 || result.headers['content-type'] !== 'application/json; charset=UTF-8') {
+		throw new Error(`Reverse geolocation service error: ${result.statusCode}`);
 	}
+	const jsonData = JSON.parse(result.body);
+	// this.log(util.inspect(jsonData, { depth: null, colors: true }));
+	return Promise.resolve(jsonData);
 };
 
 const getAclocString = async (ac) => {

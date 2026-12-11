@@ -308,9 +308,14 @@ class Tracker extends Homey.Device {
   }
 
   async scan() {
+    const radar = this.radar;
+    if (this.settings.service === "openSky") {
+      if (this.pendingOpenSkyScan === radar) return;
+      this.pendingOpenSkyScan = radar;
+    }
     try {
       const opts = this.settings;
-      const acList = await this.radar.getAc(opts);
+      const acList = await radar.getAc(opts);
       const ac = acList[0];
 
       // ac is present in airspace (transmitting)
@@ -412,6 +417,8 @@ class Tracker extends Homey.Device {
           this.log("Failover to own feeder data activated due to API rate limit exceeded.");
         }
       }
+    } finally {
+      if (this.pendingOpenSkyScan === radar) this.pendingOpenSkyScan = null;
     }
   }
 

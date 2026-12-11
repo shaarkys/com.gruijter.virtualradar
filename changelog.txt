@@ -1,5 +1,7 @@
 Version changelog
 
+Unreleased: Fixed a crash when an OpenSky Tracker searched for an aircraft by registration or callsign.
+
 v3.2.0  2021.08.18 Fix http(s) timeout. Update capture logs. Brandcolor added. Readme.txt added.
 v3.1.1  2019.07.07 Fix opensky from-to. Fix reverse geo.
 v3.1.0  2019.06.29 Many, many fixes. Greatly extended the openSky info. Readme update. NL translation.

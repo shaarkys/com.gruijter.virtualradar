@@ -30,6 +30,12 @@ const AIRCRAFT_METADATA_CACHE_TTL = 24 * 60 * 60 * 1000;
 const AIRCRAFT_METADATA_MISS_CACHE_TTL = 60 * 60 * 1000;
 const AIRCRAFT_METADATA_ERROR_CACHE_TTL = 5 * 60 * 1000;
 const MAX_AIRCRAFT_METADATA_CACHE_ENTRIES = 1000;
+// Callsign searches can return the global state list. Bound it before JSON parsing on Homey.
+const MAX_TRACKER_RESPONSE_BYTES = 4 * 1024 * 1024;
+function hasPosition(lat, lon) {
+  return lat != null && lon != null && !isNaN(lat) && !isNaN(lon);
+}
+
 const OPEN_SKY_POSITION_SOURCES = {
   0: "ADS-B",
   1: "ASTERIX",
@@ -223,80 +229,73 @@ async getAcInRange() {
 }
 
   // Returns the state of a specific aircraft
-async getAc(ACOpts) {
-  try {
-    const now = Date.now();
-
-    // Determine whether to use own data or general data
+  async getAc(options) {
+    if (this.fallbackOwnData && !this.feederSerial) {
+      console.warn("Feeder Serial Number is not provided. Falling back to general data.");
+      this.fallbackOwnData = false;
+    }
     const useOwnData = this.shouldUseOwnData();
-
-    // Check for rate limiting only if not using own data
-    if (!useOwnData && this.apiCredits !== null && this.apiCredits <= 0 && this.retryTimestamp && now < this.retryTimestamp) {
-      // We are in cooldown due to rate limiting
+    if (!useOwnData && this.apiCredits !== null && this.apiCredits <= 0 && this.retryTimestamp > Date.now()) {
       if (!this.cooldownLogged) {
         console.warn(`In cooldown period due to rate limiting, will retry after ${new Date(this.retryTimestamp)}`);
         this.cooldownLogged = true;
       }
-      return []; // Return empty array or cached data
+      return [];
     }
-    this.cooldownLogged = false; // Reset the flag if not in cooldown
+    this.cooldownLogged = false;
 
-    let path;
-    let query = {};
+    const registration = (options.reg || "").trim().toUpperCase();
+    const callsign = (options.call || "").trim().toUpperCase();
+    let icao = (options.ico || "").trim().toLowerCase();
+    if (icao === "------") icao = ""; // Default in the Tracker settings manifest.
+    if (!icao && registration) icao = await this._resolveRegistration(registration);
+    if (icao && !/^[0-9a-f]{6}$/.test(icao)) throw new Error("Enter a six-digit hexadecimal ICAO address.");
+    if (!icao && !callsign) throw new Error("Enter an ICAO address, registration or callsign to track.");
 
-    if (this.fallbackOwnData && !this.feederSerial) {
-      console.warn("Feeder Serial Number is not provided. Falling back to general data.");
-      this.fallbackOwnData = false; // Disable fallback to prevent future issues
-    }
-
-    // Determine the API endpoint to use based on whether we are using own data
-    if (useOwnData) {
-      // Use own data endpoint
-      query.serials = this.feederSerial;
-      if (ACOpts.ico !== "") {
-        query.icao24 = ACOpts.ico.toLowerCase();
-      }
-      path = `/api/states/own?${qs.stringify(query)}`;
-    } else {
-      // Use general endpoint
-      if (ACOpts.ico !== "") {
-        query.icao24 = ACOpts.ico.toLowerCase();
-      }
-      if (ACOpts.reg !== "") {
-        query.reg = ACOpts.reg.toLowerCase();
-      }
-      if (ACOpts.call !== "") {
-        query.callsign = ACOpts.call.toLowerCase();
-      }
-      path = `/api/states/all?${qs.stringify(query)}`;
-    }
-
-    const headers = {
-      "cache-control": "no-cache",
-    };
-
-    const options = {
-      hostname: "opensky-network.org",
-      path: path,
-      headers,
-      method: "GET",
-    };
-
-    // Make the request to OpenSky API
-    const jsonData = await this._makeRequest(options).catch(() => undefined);
-    if (!jsonData || !jsonData.states) {
-      jsonData.states = [];
-    }
-
-    // Normalize and process each aircraft state
-    const stateSource = useOwnData ? "OpenSky own-feed API" : "OpenSky states API";
-    const acList = jsonData.states.map(async (state) => Promise.resolve(await this._getAcNormal(state, stateSource)));
-    return Promise.all(acList);
-  } catch (error) {
-    return Promise.reject(error);
+    const state = await this._getTrackerState(useOwnData, icao, callsign);
+    if (!state) return [];
+    const aircraft = await this._getAcNormal(state, useOwnData ? "OpenSky own-feed API" : "OpenSky states API");
+    return [aircraft];
   }
-}
 
+  // Return only the matching row so the full response can be collected before metadata I/O.
+  async _getTrackerState(useOwnData, icao, callsign) {
+    const query = {};
+    if (useOwnData) query.serials = this.feederSerial;
+    if (icao) query.icao24 = icao;
+    // OpenSky accepts ICAO addresses as a filter. Callsigns must be matched in the returned states.
+    const params = qs.stringify(query);
+    const endpoint = useOwnData ? "/api/states/own" : "/api/states/all";
+    const { states } = await this._makeRequest({
+      hostname: "opensky-network.org",
+      path: params ? `${endpoint}?${params}` : endpoint,
+      headers: { "cache-control": "no-cache" },
+      method: "GET",
+      maxResponseBytes: MAX_TRACKER_RESPONSE_BYTES,
+    });
+
+    return states.find((state) => {
+      if (!Array.isArray(state) || !hasPosition(state[6], state[5])) return false;
+      return icao
+        ? typeof state[0] === "string" && state[0].toLowerCase() === icao
+        : typeof state[1] === "string" && state[1].trim().toUpperCase() === callsign;
+    });
+  }
+
+  async _resolveRegistration(registration) {
+    let cached = this.trackerRegistration;
+    if (!cached || cached.registration !== registration || cached.expiresAt <= Date.now()) {
+      const aircraft = await this._fetchAdsbDbMetadata(registration);
+      const verified = aircraft && typeof aircraft.registration === "string" && aircraft.registration.toUpperCase() === registration
+        && typeof aircraft.mode_s === "string" && /^[0-9a-f]{6}$/i.test(aircraft.mode_s);
+      const icao = verified ? aircraft.mode_s.toLowerCase() : null;
+      cached = { registration, icao, expiresAt: Date.now() + (icao ? AIRCRAFT_METADATA_CACHE_TTL : AIRCRAFT_METADATA_MISS_CACHE_TTL) };
+      this.trackerRegistration = cached;
+      if (icao && aircraft.icao_type) this._cacheAircraftMetadata(icao.toUpperCase(), aircraft, AIRCRAFT_METADATA_CACHE_TTL);
+    }
+    if (!cached.icao) throw new Error(`No ICAO address found for registration ${registration}. Try the aircraft's ICAO address.`);
+    return cached.icao;
+  }
 
   // Returns the registration, model, type and operator of a specific aircraft.
   async _getMeta(ac) {
@@ -401,10 +400,10 @@ async getAc(ACOpts) {
     return adsbDbMetadata || null;
   }
 
-  async _fetchAdsbDbMetadata(icao) {
+  async _fetchAdsbDbMetadata(identifier) {
     const options = {
       hostname: "api.adsbdb.com",
-      path: `/v0/aircraft/${encodeURIComponent(icao)}`,
+      path: `/v0/aircraft/${encodeURIComponent(identifier)}`,
       headers: {
         Accept: "application/json",
         "User-Agent": "com.gruijter.virtualradar",
@@ -521,7 +520,7 @@ async getAc(ACOpts) {
     };
 
     // Validate latitude and longitude
-    if (ac.lat === null || ac.lat === undefined || isNaN(ac.lat) || ac.lon === null || ac.lon === undefined || isNaN(ac.lon)) {
+    if (!hasPosition(ac.lat, ac.lon)) {
       // Skip this aircraft by returning null
       return null;
     }
@@ -744,7 +743,15 @@ async getAc(ACOpts) {
 
       const req = https.request(opts, (res) => {
         let resBody = "";
+        let receivedBytes = 0;
+        res.once("error", reject);
         res.on("data", (chunk) => {
+          receivedBytes += chunk.length;
+          if (opts.maxResponseBytes && receivedBytes > opts.maxResponseBytes) {
+            reject(new Error("OpenSky Tracker response too large. Try tracking by ICAO address or registration."));
+            req.destroy();
+            return;
+          }
           resBody += chunk;
         });
         res.once("end", () => {
