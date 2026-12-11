@@ -46,5 +46,8 @@
   },
   "3.4.4": {
     "en": "Fixed tracker track-time updates, removed invalid radar pairing field reads, and corrected the Operator description typo."
+  },
+  "3.4.5": {
+    "en": "Fixed a crash when an OpenSky Tracker searched for an aircraft by registration or callsign."
   }
 }
