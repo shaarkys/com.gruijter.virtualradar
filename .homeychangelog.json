@@ -49,5 +49,8 @@
   },
   "3.4.5": {
     "en": "Fixed a crash when an OpenSky Tracker searched for an aircraft by registration or callsign."
+  },
+  "3.4.6": {
+    "en": "Added automatic departure and destination airport lookups for OpenSky and optional online route lookups for local ADS-B feeders."
   }
 }

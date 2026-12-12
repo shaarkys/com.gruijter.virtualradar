@@ -6,7 +6,7 @@
     "nl": "Virtuele Radar"
   },
   "brandColor": "#1d7a36",
-  "version": "3.4.5",
+  "version": "3.4.6",
   "compatibility": ">=5.0.0",
   "sdk": 3,
   "description": {
