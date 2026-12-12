@@ -24,6 +24,7 @@ const Radar = require("../../radar");
 const { getCredentialDiagnostics } = require("../../lib/credentialDiagnostics");
 const { formatAircraftDiagnostic } = require("../../lib/aircraftDiagnostics");
 const { getRadarCoordinates } = require("../../lib/coordinates");
+const { enrichRoutes } = require("../../lib/flightRoutes");
 // const util = require('util');
 
 function getTokens(ac) {
@@ -186,6 +187,7 @@ class RadarDevice extends Homey.Device {
   async onDeleted() {
     this.log(`radar deleted: ${this.getData().id}`);
     clearInterval(this.intervalIdDevicePoll);
+    this.intervalIdDevicePoll = null;
     clearTimeout(this.reinitializeTimeout);
   }
 
@@ -225,6 +227,7 @@ class RadarDevice extends Homey.Device {
       }
       // First stop polling the device, then start init after a short delay
       clearInterval(this.intervalIdDevicePoll);
+      this.intervalIdDevicePoll = null;
       this.log("radar device settings changed");
 
       // Set device as available
@@ -262,7 +265,9 @@ class RadarDevice extends Homey.Device {
 
   async scan() {
     try {
+      const poll = this.intervalIdDevicePoll;
       const acArray = await this.radar.getAcInRange();
+      if (poll !== this.intervalIdDevicePoll) return;
       // Combine multiple filter conditions to avoid multiple iterations
       let newAcList = acArray.filter((ac) => {
         return (
@@ -290,6 +295,9 @@ class RadarDevice extends Homey.Device {
           this.log(`Using own feeder data - ${filteredAcList.length} aircraft within ${this.radar.range} meters.`);
         }
       }
+
+      await enrichRoutes(newAcList, this.settings);
+      if (poll !== this.intervalIdDevicePoll) return;
 
       // Iterate through new aircrafts in airspace
       newAcList.forEach((ac, index) => {

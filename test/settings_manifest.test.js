@@ -24,6 +24,9 @@ function findSetting(settings, id) {
 for (const driverId of driverManifests) {
   const manifestPath = path.join(__dirname, "..", "drivers", driverId, "driver.compose.json");
   const manifest = require(manifestPath);
+  const routes = findSetting(manifest.settings, "localFeederRoutes");
+  assert.strictEqual(routes.type, "checkbox");
+  assert.strictEqual(routes.value, false, "local feeds must stay offline by default");
 
   for (const [id, range] of Object.entries(coordinateRanges)) {
     const setting = findSetting(manifest.settings, id);

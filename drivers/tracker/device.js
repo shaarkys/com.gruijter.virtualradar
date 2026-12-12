@@ -26,6 +26,7 @@ const geo = require("../../reverseGeo");
 const { getCredentialDiagnostics } = require("../../lib/credentialDiagnostics");
 const { formatAircraftDiagnostic } = require("../../lib/aircraftDiagnostics");
 const { getRadarCoordinates } = require("../../lib/coordinates");
+const { enrichRoutes } = require("../../lib/flightRoutes");
 // const util = require('util');
 
 function toHHMM(secs) {
@@ -233,6 +234,7 @@ class Tracker extends Homey.Device {
   async onDeleted() {
     this.log(`tracker deleted: ${this.getData().id}`);
     clearInterval(this.intervalIdDevicePoll);
+    this.intervalIdDevicePoll = null;
     clearTimeout(this.reinitializeTimeout);
   }
 
@@ -272,6 +274,7 @@ class Tracker extends Homey.Device {
       }
       // First stop polling the device, then start init after a short delay
       clearInterval(this.intervalIdDevicePoll);
+      this.intervalIdDevicePoll = null;
       this.log("tracker device settings changed");
 
       // Set device as available
@@ -309,6 +312,7 @@ class Tracker extends Homey.Device {
 
   async scan() {
     const radar = this.radar;
+    const poll = this.intervalIdDevicePoll;
     if (this.settings.service === "openSky") {
       if (this.pendingOpenSkyScan === radar) return;
       this.pendingOpenSkyScan = radar;
@@ -316,6 +320,7 @@ class Tracker extends Homey.Device {
     try {
       const opts = this.settings;
       const acList = await radar.getAc(opts);
+      if (poll !== this.intervalIdDevicePoll) return;
       const ac = acList[0];
 
       // ac is present in airspace (transmitting)
@@ -330,6 +335,9 @@ class Tracker extends Homey.Device {
         } else {
           ac.locString = await geo.getAclocString(ac); // reverse ReverseGeocoding
         }
+        if (poll !== this.intervalIdDevicePoll) return;
+        await enrichRoutes([ac], opts);
+        if (poll !== this.intervalIdDevicePoll) return;
         const tokens = getTokens(ac);
 
         // Aircraft entering airspace (started transmitting)

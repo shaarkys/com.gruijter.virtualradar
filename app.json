@@ -1960,6 +1960,19 @@
                 }
               ],
               "value": "aviation"
+            },
+            {
+              "id": "localFeederRoutes",
+              "type": "checkbox",
+              "label": {
+                "en": "Look up missing routes online",
+                "nl": "Ontbrekende routes online opzoeken"
+              },
+              "hint": {
+                "en": "Send local aircraft callsigns to ADSBDB to look up missing departure and destination airports.",
+                "nl": "Stuur roepnamen van lokaal ontvangen vliegtuigen naar ADSBDB om ontbrekende vertrek- en bestemmingsluchthavens op te zoeken."
+              },
+              "value": false
             }
           ]
         },
@@ -2385,6 +2398,19 @@
                 }
               ],
               "value": "aviation"
+            },
+            {
+              "id": "localFeederRoutes",
+              "type": "checkbox",
+              "label": {
+                "en": "Look up missing routes online",
+                "nl": "Ontbrekende routes online opzoeken"
+              },
+              "hint": {
+                "en": "Send local aircraft callsigns to ADSBDB to look up missing departure and destination airports.",
+                "nl": "Stuur roepnamen van lokaal ontvangen vliegtuigen naar ADSBDB om ontbrekende vertrek- en bestemmingsluchthavens op te zoeken."
+              },
+              "value": false
             }
           ]
         },

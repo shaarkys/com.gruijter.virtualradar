@@ -1,6 +1,8 @@
 Version changelog
 
-Unreleased: Fixed a crash when an OpenSky Tracker searched for an aircraft by registration or callsign.
+Unreleased: Added departure and destination lookups for OpenSky and optional online route lookups for local ADS-B feeders.
+
+v3.4.5: Fixed a crash when an OpenSky Tracker searched for an aircraft by registration or callsign.
 
 v3.2.0  2021.08.18 Fix http(s) timeout. Update capture logs. Brandcolor added. Readme.txt added.
 v3.1.1  2019.07.07 Fix opensky from-to. Fix reverse geo.

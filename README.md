@@ -94,6 +94,18 @@ an external metadata API. Registration, model, operator, and ICAO type are
 shown only when the local feeder includes those fields. Do not expose the
 feeder URL to the public internet.
 
+### Departure and destination airports ###
+OpenSky Radar and Tracker devices look up missing **From** and **To** values by
+callsign using [ADSBDB](https://www.adsbdb.com/). For a local feeder, enable
+**Look up missing routes online** in the device's advanced settings to send
+callsigns to ADSBDB. This option is off by default. Airports supplied by the
+feeder take precedence.
+
+The existing Flow tags and the device's **To** value use the airport code and
+name when available. Routes are estimates based on callsign and may differ
+from the actual flight, especially during diversions. Unknown routes show
+`N/A`. Busy scans can fill missing routes on a later update.
+
 ### Tracker setup ###
 You can setup multiple trackers. For each tracker you can set:
 * home location (long, lat). This is used to calculate the distance token.
