@@ -70,13 +70,13 @@ Preferred invocation:
 Use $astra-advisor:orchestration to plan, build, verify, and review this Homey change.
 ```
 
-The primary orchestration session must be GPT-6.2 Astra at the effort selected by the user.
+The primary orchestration session must be GPT-6.3 Astra at the effort selected by the user.
 
-Current compatibility baseline (2026-11-23): the primary model ID is `gpt-6.2-astra`, and GPT-6.2 requires Codex CLI 0.166.0 or newer. If current official OpenAI documentation or the live Codex host requires a newer version, the newer requirement wins.
+Check that the current Codex host offers `gpt-6.3-astra` and the required tools. In the CLI, use `/model` or `codex debug models`. The catalog, configured default and CLI version do not identify the model running the current session.
 
 Do not use GPT-6.2 Sol, GPT-6.1 Terra, or GPT-6 Luna as the primary Astra Advisor session.
 
-The skill cannot change the parent model or effort. If runtime metadata exposes them, report observed values. If the parent is not `gpt-6.2-astra`, report the prerequisite mismatch rather than claiming Astra orchestration.
+The skill cannot change the parent model or effort. If runtime metadata exposes them, report observed values. If the parent is not `gpt-6.3-astra`, report the prerequisite mismatch rather than claiming Astra orchestration.
 
 Astra Advisor uses dynamic native subagents rather than the old fixed Sol Advisor role TOMLs.
 
@@ -138,7 +138,7 @@ Choose delegation only when bounded independent work materially improves deliver
 
 When the current Codex host exposes `collaboration.spawn_agent`, select a supported model and effort from live tool metadata and use `fork_turns: none`.
 
-The current OpenAI model-family baseline (2026-11-23) is:
+The current OpenAI model-family baseline (2026-12-12) is:
 
 ```text
 gpt-6.2-sol
@@ -173,17 +173,17 @@ for Astra Advisor.
 
 Instead:
 
-1. confirm Codex CLI meets the current GPT-6.2 minimum (0.166.0 as of 2026-11-23, or any newer official requirement);
+1. check that this Codex host offers `gpt-6.3-astra` and supports the required tools;
 2. confirm the Astra Advisor plugin is installed/enabled in Codex;
-3. confirm the installed plugin is GPT-6.2 compatible (native upstream support or the manager-applied compatibility patch);
-4. confirm the parent session is GPT-6.2 Astra when observable;
+3. confirm the installed plugin is GPT-6.3 compatible (native upstream support or the manager-applied compatibility patch);
+4. confirm the parent session is GPT-6.3 Astra when observable;
 5. inspect the live subagent tool schema before delegation;
 6. select only models/efforts that the live host supports;
 7. fail a delegation closed if required controls are unavailable.
 
 After installing or updating the Astra Advisor plugin, start a new Codex task or IDE chat.
 
-If the manager reports `LEGACY GPT-6` or `PATCH REQUIRED`, do not claim Astra orchestration with GPT-6.2 until the plugin is updated or the local GPT-6.2 compatibility patch has been applied. Upstream version `0.2.0` by itself is not proof of GPT-6.2 compatibility.
+The manager recognizes `GPT-6.3 PATCHED` and `GPT-6.3 NATIVE`. If the plugin is disabled, outdated, incomplete or unverified, continue ordinary Codex work without claiming Astra orchestration. The upstream version alone cannot establish compatibility.
 
 In Abacus AI or another non-Codex host, continue to apply these Homey repository rules, but do not emulate Astra Advisor or fabricate Codex-only subagent controls.
 

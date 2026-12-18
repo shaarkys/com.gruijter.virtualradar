@@ -1,7 +1,23 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-undef */
+// lines must already be safe HTML (built from escaped log text)
 function displayLogs(lines) {
 	$('#loglines').html(lines);
+}
+
+// Escape log text so feed data can never be interpreted as markup.
+// Single quotes are left as-is: the link patterns below match on them, and all
+// generated attributes use double quotes.
+function escapeHtml(text) {
+	return String(text)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;');
+}
+
+function displayError(err) {
+	displayLogs(escapeHtml((err && err.message) ? err.message : err));
 }
 
 const icaoSearch = /(?:icao: ')(.*?)(?:')/g;
@@ -16,8 +32,9 @@ function updateLogs() {
 				let lines = '';
 				for (let i = (result.length - 1); i >= 0; i -= 1) {
 					// https://www.openstreetmap.org/?mlat=57.5529102&mlon=22.5148625#map=16/57.5709/22.4579
-					let line = result[i];
+					let line = String(result[i]);
 					line = line.replace('[log] [ManagerDrivers]', '');
+					line = escapeHtml(line);
 					// line = line.replace(icaoSearch, `<a href="https://junzisun.com/adb/?q=$1">icao: $1</a>`);
 					line = line.replace(icaoSearch, `<a href="https://www.planespotters.net/hex/$1?desktop=true" target="_blank">icao: $1</a>`);
 					line = line.replace(callSearch, `<a href="https://uk.flightaware.com/live/flight/$1">call: $1</a>`);
@@ -29,11 +46,11 @@ function updateLogs() {
 				}
 				displayLogs(lines);
 			} else {
-				displayLogs(err);
+				displayError(err);
 			}
 		});
 	} catch (e) {
-		displayLogs(e);
+		displayError(e);
 	}
 }
 

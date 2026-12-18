@@ -2134,7 +2134,7 @@
               },
               "value": false,
               "hint": {
-                "en": "In case of insuficient API credit, failback to own ADS-B feeder",
+                "en": "In case of insufficient API credit, failback to own ADS-B feeder",
                 "nl": "Bij onvoldoende API-krediet, failback naar eigen ADS-B feeder"
               }
             },
@@ -2533,7 +2533,7 @@
               },
               "value": false,
               "hint": {
-                "en": "In case of insuficient API credit, failback to own ADS-B feeder",
+                "en": "In case of insufficient API credit, failback to own ADS-B feeder",
                 "nl": "Bij onvoldoende API-krediet, failback naar eigen ADS-B feeder"
               }
             },

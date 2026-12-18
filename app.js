@@ -32,7 +32,8 @@ class VirtualRadarApp extends Homey.App {
 		this.log(`${this.id} is running...(debug mode ${DEBUG ? "on" : "off"})`);
 
 		if (DEBUG) {
-		  require("inspector").open(9229, "0.0.0.0");
+		  // bind to localhost only, never expose the inspector on all interfaces
+		  require("inspector").open(9229, "127.0.0.1");
 		}
 	
 		if (!this.logger) this.logger = new Logger({ homey: this, length: 200 });
