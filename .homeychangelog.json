@@ -52,5 +52,8 @@
   },
   "3.4.6": {
     "en": "Added automatic departure and destination airport lookups for OpenSky and optional online route lookups for local ADS-B feeders."
+  },
+  "3.4.7": {
+    "en": "Security hardening: debug inspector bound to localhost only, log text on the settings page is now escaped. Fixed a typo in a driver setting hint."
   }
 }
